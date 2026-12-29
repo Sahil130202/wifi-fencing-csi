@@ -1,0 +1,54 @@
+# WiFi Fencing System Configuration - DRDO Surveillance Grade
+
+system:
+  sample_rate_hz: 100          # Expected CSI frame rate (Hz)
+  subcarrier_count: 64         # Number of subcarriers (e.g., 64 for HT20 / ESP32, up to 128 for HT40)
+  source_mode: "serial"        # "simulator", "serial", "udp"
+  serial:
+    port: "auto"                         # "auto", Windows: "COM3", Linux: "/dev/ttyUSB0", macOS: "/dev/cu.usbserial-0001"
+    baudrate: 921600
+    timeout: 1.0
+  udp:
+    host: "0.0.0.0"
+    port: 5555
+
+signal_processing:
+  agc_debiasing: true          # Compensate for RF Automatic Gain Control steps
+  phase_sanitization: true     # Linear detrending to eliminate CFO and SFO phase drift
+  bandpass:
+    enabled: true
+    order: 4
+    low_cutoff_hz: 0.5         # Highpass cutoff (filters DC drift, slow temp variations)
+    high_cutoff_hz: 12.0       # Lowpass cutoff (filters high-frequency RF noise, retains human gait/run)
+  hampel_filter:
+    enabled: true
+    window_size: 7
+    n_sigmas: 3.0
+  pca:
+    components: 3              # Number of principal components to extract
+    target_component: 0        # Dominant component (PC0) captures highest movement energy
+
+detection:
+  algorithm: "cfar_hysteresis" # "cfar_hysteresis", "energy_threshold"
+  cfar:
+    guard_cells: 15            # Guard window around test cell (avoids target energy leaking into noise baseline)
+    training_cells: 40         # Reference noise window cells
+    pfa: 1e-4                  # Probability of False Alarm (multiplier tuning)
+    threshold_factor: 2.8      # General-purpose defense-grade CA-CFAR scaling
+  state_machine:
+    perturbation_window: 6     # Samples above threshold to transition IDLE -> PERTURBATION
+    breach_window: 14          # Consecutive perturbation energy to confirm BREACH_CONFIRMED
+    cooldown_seconds: 2.0      # Hold red alarm state before recovering to IDLE
+    min_breach_energy: 0.55    # General-purpose minimum normalized energy to confirm breach
+
+alarm:
+  audio_siren: true            # Sound tactical buzzer/siren in web dashboard
+  audio_frequency_hz: 880      # High pitch alarm tone
+  log_events_to_csv: true
+  log_file_path: "logs/breach_audit_log.csv"
+  max_stored_events: 500
+
+web_server:
+  host: "0.0.0.0"
+  port: 8000
+  stream_fps: 30

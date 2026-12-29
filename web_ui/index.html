@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wi-Fi Fencing - Defense Surveillance & Intrusion Detection</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body class="tactical-body">
+  <!-- Scanline Background Overlay -->
+  <div class="scanline-overlay"></div>
+
+  <div class="app-container">
+    <!-- TOP HEADER -->
+    <header class="tactical-header">
+      <div class="brand-section">
+        <div class="radar-logo-container">
+          <div class="radar-ping"></div>
+          <span class="radar-icon">📡</span>
+        </div>
+        <div>
+          <h1 class="system-title">WI-FI FENCING SYSTEM</h1>
+          <div class="system-subtitle">DEFENSE-GRADE CSI TRIPWIRE SURVEILLANCE & BREACH DETECTION</div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="mode-selector-group">
+          <label for="sourceModeSelect">INPUT SOURCE:</label>
+          <select id="sourceModeSelect" class="tactical-select">
+            <option value="simulator">⚡ Physics Simulator (Bench Test)</option>
+            <option value="serial" selected>🔌 Live ESP32 Serial (USB Gateway: RX1 + RX2)</option>
+            <option value="udp">📡 Wireless Multi-ESP32 UDP (Port 5555)</option>
+          </select>
+        </div>
+
+        <button id="recalibrateBtn" class="btn btn-outline" title="Recalibrate Ambient RF Noise Baseline">
+          <span class="btn-icon">🎯</span> Recalibrate
+        </button>
+
+        <button id="soundToggleBtn" class="btn btn-audio active" title="Toggle Siren Buzzer">
+          <span class="btn-icon" id="soundIcon">🔊</span> <span id="soundLabel">SIREN ARMED</span>
+        </button>
+
+        <div class="conn-status" id="connStatusBadge">
+          <span class="status-dot pulse-green"></span>
+          <span id="connStatusText">ONLINE</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN ALERT BANNER (HUD) -->
+    <section class="alert-hud-section">
+      <div id="perimeterStatusCard" class="perimeter-status-card state-idle">
+        <div class="hud-glitch-border"></div>
+        <div class="hud-left">
+          <div class="hud-indicator-symbol" id="hudSymbol">🟢</div>
+          <div>
+            <div class="hud-label">PERIMETER SURVEILLANCE STATUS</div>
+            <div class="hud-main-state" id="hudStateText">PERIMETER SECURE</div>
+          </div>
+        </div>
+        <div class="hud-right">
+          <div class="hud-telemetry-tag">
+            <span class="tag-title">BREACH CONFIDENCE</span>
+            <span class="tag-val" id="confidenceVal">0.0%</span>
+          </div>
+          <div class="hud-telemetry-tag">
+            <span class="tag-title">SAMPLING RATE</span>
+            <span class="tag-val" id="fpsVal">100 FPS</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MULTI-RECEIVER TOPOLOGY & SECTOR STATUS -->
+    <section class="multi-node-section" id="multiNodeSection">
+      <div class="topology-bar">
+        <div class="topology-controls">
+          <span class="control-label">3D RECEIVER TOPOLOGY:</span>
+          <div class="topo-btn-group">
+            <button id="topoOppositeBtn" class="btn btn-outline btn-sm topo-btn active" type="button">
+              ⟷ Opposite (-x | 0 | +x)
+            </button>
+            <button id="topoCollinearBtn" class="btn btn-outline btn-sm topo-btn" type="button">
+              ⟶ Collinear (0 → +x → x+n)
+            </button>
+          </div>
+        </div>
+        <div class="zone-badge">
+          <span class="zone-label">LOCALIZED ZONE:</span>
+          <span id="localizedZoneVal" class="zone-val">PERIMETER SECURE</span>
+        </div>
+      </div>
+      <div class="nodes-grid" id="nodesGrid"></div>
+    </section>
+
+    <!-- KEY METRICS ROW -->
+    <section class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-header">PERTURBATION SCORE</div>
+        <div class="metric-value-row">
+          <span class="metric-value" id="currentScoreVal">0.084</span>
+          <span class="metric-unit">σ_dyn</span>
+        </div>
+        <div class="metric-sub">Fused PCA & Doppler Energy</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-header">ADAPTIVE CFAR THRESHOLD</div>
+        <div class="metric-value-row">
+          <span class="metric-value highlight-gold" id="currentThreshVal">0.320</span>
+          <span class="metric-unit">lim</span>
+        </div>
+        <div class="metric-sub">Dynamic Environmental Noise Tracking</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-header">LINK RSSI & NOISE</div>
+        <div class="metric-value-row">
+          <span class="metric-value" id="rssiVal">-48.2</span>
+          <span class="metric-unit">dBm</span>
+        </div>
+        <div class="metric-sub">Noise Floor: <span id="noiseVal">-95.0 dBm</span> (CH 6)</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-header">TOTAL INTRUSIONS LOGGED</div>
+        <div class="metric-value-row">
+          <span class="metric-value highlight-red" id="totalBreachesVal">0</span>
+          <span class="metric-unit">EVENTS</span>
+        </div>
+        <div class="metric-sub">Forensic Audit Buffer Active</div>
+      </div>
+    </section>
+
+    <!-- CONTROLS & TEST BENCH -->
+    <section class="control-panel-card">
+      <div class="panel-title-bar">
+        <span>⚙️ TACTICAL SIMULATION & SENSITIVITY CALIBRATION</span>
+      </div>
+      <div class="controls-content-grid">
+        <div class="sim-actions-col">
+          <div class="control-label">SIMULATE FENCE PENETRATION:</div>
+          <div class="btn-group">
+            <button class="btn btn-sim" onclick="window.triggerSim('walk')">
+              🚶 Walk (1.2 m/s)
+            </button>
+            <button class="btn btn-sim" onclick="window.triggerSim('run')">
+              🏃 Run (3.2 m/s)
+            </button>
+            <button class="btn btn-sim" onclick="window.triggerSim('crawl')">
+              🥷 Stealth Crawl (0.5 m/s)
+            </button>
+            <button class="btn btn-sim btn-ghost" onclick="window.triggerSim('glitch')">
+              ⚡ RF Glitch
+            </button>
+          </div>
+        </div>
+
+        <div class="sensitivity-col">
+          <div class="slider-header-row">
+            <span class="control-label">DETECTION SENSITIVITY MULTIPLIER:</span>
+            <span class="slider-val-badge" id="sensitivityBadge">1.0x</span>
+          </div>
+          <input type="range" id="sensitivitySlider" min="0.2" max="2.5" step="0.1" value="1.0" class="tactical-slider">
+          <div class="slider-scale">
+            <span>Strict (High Defense)</span>
+            <span>Balanced</span>
+            <span>Ultra-Sensitive (Micro-Motion)</span>
+          </div>
+        </div>
+
+        <div class="audio-test-col">
+          <button id="testAlarmBtn" class="btn btn-warning">
+            📢 Test Siren Buzzer
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- OSCILLOSCOPE & WATERFALL SPECTROGRAM -->
+    <section class="charts-grid">
+      <!-- Live Tripwire Oscilloscope -->
+      <div class="chart-card">
+        <div class="chart-title-bar">
+          <div class="chart-title">
+            <span class="dot-live"></span> LIVE TRIPWIRE OSCILLOSCOPE (PERTURBATION VS CFAR THRESHOLD)
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-box score-box"></span> Perturbation</span>
+            <span class="legend-item"><span class="legend-box thresh-box"></span> CFAR Threshold</span>
+          </div>
+        </div>
+        <div class="canvas-wrapper">
+          <canvas id="oscilloscopeCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- 64-Subcarrier Spectrogram Waterfall -->
+      <div class="chart-card">
+        <div class="chart-title-bar">
+          <div class="chart-title">
+            <span class="dot-live"></span> 64-SUBCARRIER SPECTRAL WATERFALL (TIME vs FREQUENCY)
+          </div>
+          <div class="chart-legend">
+            <span class="legend-scale-text">Attenuation ▰▰▰▰▰ Amplification</span>
+          </div>
+        </div>
+        <div class="canvas-wrapper">
+          <canvas id="waterfallCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUBCARRIER PROFILE & FORENSIC AUDIT TABLE -->
+    <section class="bottom-grid">
+      <!-- Subcarrier Instantaneous Profile -->
+      <div class="chart-card subcarrier-profile-card">
+        <div class="chart-title-bar">
+          <div class="chart-title">📊 SUBCARRIER MULTIPATH AMPLITUDE PROFILE</div>
+        </div>
+        <div class="canvas-wrapper">
+          <canvas id="subcarrierProfileCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Forensic Breach Audit Log -->
+      <div class="table-card">
+        <div class="chart-title-bar">
+          <div class="chart-title">🛡️ FORENSIC BREACH AUDIT LOG</div>
+          <div class="table-actions">
+            <button id="exportCsvBtn" class="btn btn-sm btn-outline">📥 Export CSV</button>
+            <button id="clearLogsBtn" class="btn btn-sm btn-ghost">🗑️ Clear</button>
+          </div>
+        </div>
+        <div class="table-scroll-container">
+          <table class="tactical-table">
+            <thead>
+              <tr>
+                <th>EVENT ID</th>
+                <th>TIMESTAMP</th>
+                <th>DURATION</th>
+                <th>PEAK SCORE</th>
+                <th>CONFIDENCE</th>
+                <th>STATUS</th>
+              </tr>
+            </thead>
+            <tbody id="breachLogTableBody">
+              <tr>
+                <td colspan="6" class="empty-row">No security breaches detected. Perimeter clear.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3D ISLAND STUDIO & VIRTUAL FENCE SECTION -->
+    <section class="island-3d-section">
+      <div class="chart-card island-card">
+        <div class="chart-title-bar">
+          <div class="chart-title">
+            <span class="dot-live"></span> 🏝️ 3D TACTICAL ISLAND PERIMETER STUDIO & FRESNEL SIMULATION
+          </div>
+          <div class="view-mode-tabs">
+            <button class="tab-btn active" id="viewModeStandard" onclick="window.setIslandVision('standard')">Standard</button>
+            <button class="tab-btn" id="viewModeNight" onclick="window.setIslandVision('night')">Night Vision</button>
+            <button class="tab-btn" id="viewModeThermal" onclick="window.setIslandVision('thermal')">FLIR Thermal</button>
+          </div>
+        </div>
+
+        <div class="island-studio-grid">
+          <!-- 3D Canvas Viewport -->
+          <div class="island-viewport-wrapper">
+            <div id="island3dContainer" class="island-canvas-container"></div>
+            <div class="viewport-hud-overlay">
+              <div class="hud-overlay-tag">🌐 360° ORBIT: LEFT-DRAG | ZOOM: SCROLL | PAN: RIGHT-DRAG</div>
+              <div class="hud-overlay-tag" id="fresnelRadiusTag">FRESNEL RADIUS: 0.56m (2.4 GHz)</div>
+            </div>
+          </div>
+
+          <!-- 3D Island Parameter Controls Panel -->
+          <div class="island-controls-panel">
+            <div class="panel-group-title">🏝️ ISLAND TERRAIN DESIGNER</div>
+            
+            <div class="control-row">
+              <label for="islandRadiusSlider">Island Radius: <span id="islandRadiusVal">50m</span></label>
+              <input type="range" id="islandRadiusSlider" min="30" max="90" step="5" value="50" class="tactical-slider">
+            </div>
+
+            <div class="control-row">
+              <label for="terrainElevSlider">Terrain Elevation: <span id="terrainElevVal">8m</span></label>
+              <input type="range" id="terrainElevSlider" min="2" max="20" step="1" value="8" class="tactical-slider">
+            </div>
+
+            <div class="panel-group-title">📡 PERIMETER RF PARAMETERS</div>
+            
+            <div class="control-row">
+              <label for="freqSelect">Carrier Frequency & Bandwidth:</label>
+              <select id="freqSelect" class="tactical-select">
+                <option value="2.437" selected>2.4 GHz (Channel 6) - Wide Volumetric Zone</option>
+                <option value="5.180">5.0 GHz (Channel 36) - Tight Knife-Edge Tripwire</option>
+              </select>
+            </div>
+
+            <div class="panel-group-title">🌧️ COASTAL WEATHER CONDITIONS</div>
+            
+            <div class="control-row">
+              <label for="fogSlider">Sea Mist / Fog Density: <span id="fogVal">20%</span></label>
+              <input type="range" id="fogSlider" min="0" max="100" step="5" value="20" class="tactical-slider">
+            </div>
+
+            <div class="control-row">
+              <label for="rainSlider">Rain Storm Intensity: <span id="rainVal">0%</span></label>
+              <input type="range" id="rainSlider" min="0" max="100" step="10" value="0" class="tactical-slider">
+            </div>
+
+            <div class="panel-group-title">🥷 3D INTRUSION SIMULATOR</div>
+            
+            <div class="control-row">
+              <label for="intruderModeSelect">Infiltration Scenario:</label>
+              <select id="intruderModeSelect" class="tactical-select">
+                <option value="walk" selected>🚶 Human Walk (1.25 m/s)</option>
+                <option value="run">🏃 Fast Sprinter (3.2 m/s)</option>
+                <option value="crawl">🥷 Stealth Crawler (0.45 m/s)</option>
+                <option value="boat">🚤 Coastline Boat Landing (4.5 m/s)</option>
+                <option value="glitch">⚡ Transient RF Noise Burst</option>
+              </select>
+            </div>
+
+            <button id="launch3dSimBtn" class="btn btn-danger btn-block" onclick="window.trigger3dInfiltration()">
+              🚀 LAUNCH 3D PERIMETER INTRUSION
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="tactical-footer">
+      <div>DRDO Tactical Systems Group • Wi-Fi Channel State Information Virtual Fencing v1.0</div>
+      <div id="systemClock">SYSTEM TIME: --:--:--</div>
+    </footer>
+  </div>
+
+  <!-- Three.js 3D WebGL Library & Controls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- Audio Context & System Scripts -->
+  <script src="/static/js/audio_alarm.js"></script>
+  <script src="/static/js/chart_renderer.js"></script>
+  <script src="/static/js/island_3d_studio.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

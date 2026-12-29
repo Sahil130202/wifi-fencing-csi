@@ -1,0 +1,33 @@
+# Personal / unrelated workspace files
+Sahil_Kumar_Nayak_Resume.pdf
+resume.html
+resume.tex
+create_job_tracker.py
+job_manager.py
+enrich_startups.py
+startups_raw.md
+startups_enriched.csv
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local binaries & firmware build artifacts
+bin/
+firmware/*/build/
+
+# Runtime logs & temp browser profiles
+logs/*.csv
+.chrome-temp/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
